@@ -1,0 +1,472 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isNonEmptyBoundedString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // --- SCHEMA VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             isNonEmptyBoundedString(data.displayName, 1, 80) &&
+             data.role in ['FARMER', 'BUYER', 'EXPORTER'] &&
+             isOptionalString(data, 'email', 160) &&
+             isOptionalString(data, 'farmOrCompany', 100) &&
+             isOptionalString(data, 'region', 80) &&
+             isOptionalString(data, 'phone', 30) &&
+             (!('verified' in data) || data.verified is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProduceListing(data) {
+      return data.ownerId is string && isValidId(data.ownerId) &&
+             isNonEmptyBoundedString(data.farmerName, 1, 80) &&
+             isNonEmptyBoundedString(data.title, 2, 80) &&
+             data.category in ['VEGETABLES', 'FRUITS', 'GRAINS', 'COFFEE_TEA', 'LEGUMES', 'OTHER'] &&
+             isOptionalString(data, 'description', 600) &&
+             isNonEmptyBoundedString(data.region, 2, 80) &&
+             data.pricePerUnit is number && data.pricePerUnit > 0 && data.pricePerUnit <= 1000000 &&
+             isNonEmptyBoundedString(data.unit, 1, 20) &&
+             data.availableQuantity is number && data.availableQuantity >= 0 && data.availableQuantity <= 10000000 &&
+             data.grade in ['GRADE_A', 'GRADE_B', 'ORGANIC', 'EXPORT_GRADE'] &&
+             data.exportReady is bool &&
+             data.status in ['ACTIVE', 'PAUSED', 'SOLD_OUT'] &&
+             isOptionalString(data, 'harvestWindow', 60) &&
+             isOptionalString(data, 'photoBase64', 200000) &&
+             (!('photoBase64List' in data) || (data.photoBase64List is list && data.photoBase64List.size() <= 4)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTradeOrder(data) {
+      return data.buyerId is string && isValidId(data.buyerId) &&
+             data.sellerId is string && isValidId(data.sellerId) &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             (data.buyerId in data.participantUids) &&
+             (data.sellerId in data.participantUids) &&
+             data.listingId is string && isValidId(data.listingId) &&
+             isNonEmptyBoundedString(data.listingTitle, 1, 100) &&
+             data.orderType in ['DIRECT_LOCAL', 'EXPORT'] &&
+             isNonEmptyBoundedString(data.buyerName, 1, 80) &&
+             isNonEmptyBoundedString(data.sellerName, 1, 80) &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 10000000 &&
+             isNonEmptyBoundedString(data.unit, 1, 20) &&
+             data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 1000000 &&
+             data.totalPrice is number && data.totalPrice > 0 && data.totalPrice <= 1000000000 &&
+             isNonEmptyBoundedString(data.destination, 2, 120) &&
+             isOptionalString(data, 'notes', 400) &&
+             data.status in ['PENDING', 'CONFIRMED', 'DISPATCHED', 'DELIVERED', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInputOrder(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             isNonEmptyBoundedString(data.farmerName, 1, 80) &&
+             isNonEmptyBoundedString(data.inputSku, 1, 60) &&
+             isNonEmptyBoundedString(data.inputName, 2, 100) &&
+             data.category in ['SEEDS', 'FERTILIZER', 'IRRIGATION', 'CROP_CARE', 'TOOLS', 'CUSTOM'] &&
+             data.quantity is int && data.quantity > 0 && data.quantity <= 10000 &&
+             isNonEmptyBoundedString(data.unit, 1, 24) &&
+             data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000 &&
+             data.totalPrice is number && data.totalPrice >= 0 && data.totalPrice <= 10000000 &&
+             data.paymentPlan in ['PAY_ON_DELIVERY', 'HARVEST_CREDIT', 'PREPAID'] &&
+             isNonEmptyBoundedString(data.deliveryRegion, 2, 100) &&
+             isOptionalString(data, 'notes', 400) &&
+             data.status in ['REQUESTED', 'APPROVED', 'DISPATCHED', 'DELIVERED', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExportCampaign(data) {
+      return data.ownerId is string && isValidId(data.ownerId) &&
+             isNonEmptyBoundedString(data.exporterName, 1, 80) &&
+             isNonEmptyBoundedString(data.title, 2, 100) &&
+             isNonEmptyBoundedString(data.cropName, 2, 60) &&
+             isNonEmptyBoundedString(data.originRegion, 2, 80) &&
+             data.targetMarket in ['EUROPE', 'MIDDLE_EAST', 'UNITED_KINGDOM', 'ASIA_PACIFIC', 'NORTH_AMERICA'] &&
+             data.volumeMt is number && data.volumeMt > 0 && data.volumeMt <= 100000 &&
+             data.fobPricePerMt is number && data.fobPricePerMt > 0 && data.fobPricePerMt <= 1000000 &&
+             data.incoterm in ['FOB', 'CIF', 'CFR', 'EXW'] &&
+             isNonEmptyBoundedString(data.pitch, 5, 1000) &&
+             data.certifications is list &&
+             data.certifications.size() <= 10 &&
+             (data.certifications.size() == 0 || data.certifications[0] is string) &&
+             data.status in ['DRAFT', 'LIVE', 'MATCHED', 'SHIPPED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isOptionalBoundedNumber(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidPartnershipAgreement(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             isNonEmptyBoundedString(data.farmerName, 1, 80) &&
+             isNonEmptyBoundedString(data.county, 2, 80) &&
+             isNonEmptyBoundedString(data.targetCrop, 2, 60) &&
+             data.acreage is number && data.acreage > 0 && data.acreage <= 10000 &&
+             isNonEmptyBoundedString(data.inputSummary, 2, 300) &&
+             data.inputValueKes is number && data.inputValueKes >= 0 && data.inputValueKes <= 10000000 &&
+             data.expectedHarvestQty is number && data.expectedHarvestQty > 0 && data.expectedHarvestQty <= 10000000 &&
+             isNonEmptyBoundedString(data.harvestUnit, 1, 20) &&
+             isNonEmptyBoundedString(data.expectedHarvestWindow, 2, 60) &&
+             data.farmerProfitSharePct is int && data.farmerProfitSharePct >= 50 && data.farmerProfitSharePct <= 90 &&
+             data.partnerProfitSharePct is int && data.partnerProfitSharePct >= 10 && data.partnerProfitSharePct <= 50 &&
+             (data.farmerProfitSharePct + data.partnerProfitSharePct == 100) &&
+             isNonEmptyBoundedString(data.signedByName, 2, 80) &&
+             isOptionalString(data, 'signatureStrokes', 40000) &&
+             data.termsAccepted is bool && data.termsAccepted == true &&
+             data.status in ['SIGNED', 'HARVEST_DELIVERED', 'SETTLED', 'CANCELLED'] &&
+             isOptionalBoundedNumber(data, 'deliveredHarvestQty', 0, 10000000) &&
+             isOptionalBoundedNumber(data, 'grossSaleKes', 0, 100000000) &&
+             isOptionalBoundedNumber(data, 'farmerNetShareKes', 0, 100000000) &&
+             isOptionalBoundedNumber(data, 'partnerNetShareKes', 0, 100000000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBulkDemand(data) {
+      return data.ownerId is string && isValidId(data.ownerId) &&
+             isNonEmptyBoundedString(data.investorName, 1, 80) &&
+             isNonEmptyBoundedString(data.title, 2, 100) &&
+             isNonEmptyBoundedString(data.cropName, 2, 60) &&
+             data.category in ['VEGETABLES', 'FRUITS', 'GRAINS', 'COFFEE_TEA', 'LEGUMES', 'OTHER'] &&
+             isNonEmptyBoundedString(data.targetCounty, 2, 80) &&
+             data.requiredQuantity is number && data.requiredQuantity > 0 && data.requiredQuantity <= 10000000 &&
+             isNonEmptyBoundedString(data.unit, 1, 20) &&
+             data.offeredPricePerUnitKes is number && data.offeredPricePerUnitKes > 0 && data.offeredPricePerUnitKes <= 1000000 &&
+             isOptionalBoundedNumber(data, 'minLotSize', 0, 10000000) &&
+             isNonEmptyBoundedString(data.deliveryDeadline, 2, 60) &&
+             isOptionalString(data, 'qualityNotes', 500) &&
+             data.status in ['OPEN', 'FULFILLED', 'CLOSED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupplyOffer(data) {
+      return data.farmerId is string && isValidId(data.farmerId) &&
+             data.investorId is string && isValidId(data.investorId) &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             (data.farmerId in data.participantUids) &&
+             (data.investorId in data.participantUids) &&
+             data.demandId is string && isValidId(data.demandId) &&
+             isNonEmptyBoundedString(data.demandTitle, 2, 100) &&
+             isNonEmptyBoundedString(data.farmerName, 1, 80) &&
+             isNonEmptyBoundedString(data.investorName, 1, 80) &&
+             data.offeredQuantity is number && data.offeredQuantity > 0 && data.offeredQuantity <= 10000000 &&
+             isNonEmptyBoundedString(data.unit, 1, 20) &&
+             data.offeredPricePerUnitKes is number && data.offeredPricePerUnitKes > 0 && data.offeredPricePerUnitKes <= 1000000 &&
+             data.totalValueKes is number && data.totalValueKes > 0 && data.totalValueKes <= 1000000000 &&
+             isNonEmptyBoundedString(data.county, 2, 80) &&
+             isOptionalString(data, 'notes', 400) &&
+             data.status in ['PENDING', 'ACCEPTED', 'DECLINED', 'WITHDRAWN'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTION RULES ---
+
+    // 1. Private User Profiles (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'farmOrCompany', 'region', 'phone', 'verified', 'createdAt', 'updatedAt']) &&
+                       (!('verified' in incoming()) || incoming().verified == false) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'farmOrCompany', 'region', 'phone', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 2. Direct Farmer-to-Buyer Produce Listings (No PII stored)
+    match /produceListings/{listingId} {
+      allow get: if isSignedIn() &&
+                    isValidId(listingId) &&
+                    (existing().status == 'ACTIVE' || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'ACTIVE' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'farmerName', 'title', 'category', 'region', 'pricePerUnit', 'unit', 'availableQuantity', 'grade', 'exportReady', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'farmerName', 'title', 'category', 'description', 'region', 'pricePerUnit', 'unit', 'availableQuantity', 'grade', 'exportReady', 'status', 'harvestWindow', 'photoBase64', 'photoBase64List', 'createdAt', 'updatedAt']) &&
+                       isValidProduceListing(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidProduceListing(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['farmerName', 'title', 'category', 'description', 'region', 'pricePerUnit', 'unit', 'availableQuantity', 'grade', 'exportReady', 'status', 'harvestWindow', 'photoBase64', 'photoBase64List', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Direct Local & Export Trade Orders (Denormalized participantUids)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    (request.auth.uid in existing().participantUids);
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.participantUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['buyerId', 'sellerId', 'participantUids', 'listingId', 'listingTitle', 'orderType', 'buyerName', 'sellerName', 'quantity', 'unit', 'unitPrice', 'totalPrice', 'destination', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['buyerId', 'sellerId', 'participantUids', 'listingId', 'listingTitle', 'orderType', 'buyerName', 'sellerName', 'quantity', 'unit', 'unitPrice', 'totalPrice', 'destination', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTradeOrder(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidTradeOrder(incoming()) &&
+                       !(existing().status in ['DELIVERED', 'CANCELLED']) &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().listingId == existing().listingId &&
+                       incoming().listingTitle == existing().listingTitle &&
+                       incoming().orderType == existing().orderType &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Tier 1: Seller advances fulfillment status and notes
+                         (existing().sellerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+                         // Tier 2: Buyer cancels or updates delivery notes while order is open
+                         (existing().buyerId == request.auth.uid &&
+                           (incoming().status == existing().status || incoming().status == 'CANCELLED') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    // 4. Farmer-Scoped Farm Input Orders
+    match /inputOrders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn() &&
+                     resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'REQUESTED' &&
+                       incoming().keys().hasAll(['userId', 'farmerName', 'inputSku', 'inputName', 'category', 'quantity', 'unit', 'unitPrice', 'totalPrice', 'paymentPlan', 'deliveryRegion', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'farmerName', 'inputSku', 'inputName', 'category', 'quantity', 'unit', 'unitPrice', 'totalPrice', 'paymentPlan', 'deliveryRegion', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidInputOrder(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidInputOrder(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       !(existing().status in ['DELIVERED', 'CANCELLED']) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (incoming().status == existing().status || incoming().status == 'CANCELLED') &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['deliveryRegion', 'notes', 'status', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       existing().userId == request.auth.uid &&
+                       existing().status == 'REQUESTED';
+    }
+
+    // 5. International Export Marketing Campaigns
+    match /exportCampaigns/{campaignId} {
+      allow get: if isSignedIn() &&
+                    isValidId(campaignId) &&
+                    (existing().status == 'LIVE' || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'LIVE' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(campaignId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'exporterName', 'title', 'cropName', 'originRegion', 'targetMarket', 'volumeMt', 'fobPricePerMt', 'incoterm', 'pitch', 'certifications', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'exporterName', 'title', 'cropName', 'originRegion', 'targetMarket', 'volumeMt', 'fobPricePerMt', 'incoterm', 'pitch', 'certifications', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidExportCampaign(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(campaignId) &&
+                       isValidExportCampaign(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       existing().status != 'SHIPPED' &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['exporterName', 'title', 'cropName', 'originRegion', 'targetMarket', 'volumeMt', 'fobPricePerMt', 'incoterm', 'pitch', 'certifications', 'status', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(campaignId) &&
+                       existing().ownerId == request.auth.uid &&
+                       existing().status != 'SHIPPED';
+    }
+
+    // 6. Harvest Marketing & Profit-Share Partnership Agreements (Owner-scoped)
+    match /partnershipAgreements/{agreementId} {
+      allow get: if isSignedIn() &&
+                    isValidId(agreementId) &&
+                    existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn() &&
+                     resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(agreementId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'SIGNED' &&
+                       incoming().termsAccepted == true &&
+                       incoming().keys().hasAll(['userId', 'farmerName', 'county', 'targetCrop', 'acreage', 'inputSummary', 'inputValueKes', 'expectedHarvestQty', 'harvestUnit', 'expectedHarvestWindow', 'farmerProfitSharePct', 'partnerProfitSharePct', 'signedByName', 'termsAccepted', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'farmerName', 'county', 'targetCrop', 'acreage', 'inputSummary', 'inputValueKes', 'expectedHarvestQty', 'harvestUnit', 'expectedHarvestWindow', 'farmerProfitSharePct', 'partnerProfitSharePct', 'signedByName', 'signatureStrokes', 'termsAccepted', 'status', 'deliveredHarvestQty', 'grossSaleKes', 'farmerNetShareKes', 'partnerNetShareKes', 'createdAt', 'updatedAt']) &&
+                       isValidPartnershipAgreement(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(agreementId) &&
+                       isValidPartnershipAgreement(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       !(existing().status in ['SETTLED', 'CANCELLED']) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().inputValueKes == existing().inputValueKes &&
+                       incoming().farmerProfitSharePct == existing().farmerProfitSharePct &&
+                       incoming().partnerProfitSharePct == existing().partnerProfitSharePct &&
+                       incoming().termsAccepted == existing().termsAccepted &&
+                       incoming().signedByName == existing().signedByName &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveredHarvestQty', 'grossSaleKes', 'farmerNetShareKes', 'partnerNetShareKes', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 7. Investor & Buyer Bulk Demand Board
+    match /bulkDemands/{demandId} {
+      allow get: if isSignedIn() &&
+                    isValidId(demandId) &&
+                    (existing().status == 'OPEN' || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'OPEN' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(demandId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['ownerId', 'investorName', 'title', 'cropName', 'category', 'targetCounty', 'requiredQuantity', 'unit', 'offeredPricePerUnitKes', 'deliveryDeadline', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'investorName', 'title', 'cropName', 'category', 'targetCounty', 'requiredQuantity', 'unit', 'offeredPricePerUnitKes', 'minLotSize', 'deliveryDeadline', 'qualityNotes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidBulkDemand(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(demandId) &&
+                       isValidBulkDemand(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['investorName', 'title', 'cropName', 'category', 'targetCounty', 'requiredQuantity', 'unit', 'offeredPricePerUnitKes', 'minLotSize', 'deliveryDeadline', 'qualityNotes', 'status', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(demandId) &&
+                       existing().ownerId == request.auth.uid;
+    }
+
+    // 8. Farmer Supply Offers Responding to Bulk Demands
+    match /supplyOffers/{offerId} {
+      allow get: if isSignedIn() &&
+                    isValidId(offerId) &&
+                    (request.auth.uid in existing().participantUids);
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.participantUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(offerId) &&
+                       incoming().farmerId == request.auth.uid &&
+                       incoming().farmerId != incoming().investorId &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['farmerId', 'investorId', 'participantUids', 'demandId', 'demandTitle', 'farmerName', 'investorName', 'offeredQuantity', 'unit', 'offeredPricePerUnitKes', 'totalValueKes', 'county', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['farmerId', 'investorId', 'participantUids', 'demandId', 'demandTitle', 'farmerName', 'investorName', 'offeredQuantity', 'unit', 'offeredPricePerUnitKes', 'totalValueKes', 'county', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidSupplyOffer(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(offerId) &&
+                       isValidSupplyOffer(incoming()) &&
+                       existing().status == 'PENDING' &&
+                       incoming().farmerId == existing().farmerId &&
+                       incoming().investorId == existing().investorId &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().demandId == existing().demandId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (existing().investorId == request.auth.uid &&
+                           incoming().status in ['ACCEPTED', 'DECLINED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+                         (existing().farmerId == request.auth.uid &&
+                           incoming().status == 'WITHDRAWN' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+  }
+}

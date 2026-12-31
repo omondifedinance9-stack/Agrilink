@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Agrilink</string>
+    <string name="auth_brand_tagline">KENYA • SHAMBA TO GLOBAL</string>
+    <string name="auth_headline">Lima kwa bidii.\nUza moja kwa moja.</string>
+    <string name="auth_subtitle">Connect Kenyan farmers directly with buyers, source certified farm inputs with M-Pesa or Harvest Profit-Share, and export from Mombasa &amp; JKIA.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_footer_note">Secured with Google Sign-In. Built for Kenyan wakulima, buyers &amp; exporters.</string>
+    <string name="auth_hero_desc">Sunlit Kenyan highland farm with freshly harvested tomatoes, avocados, and coffee cherries</string>
+</resources>

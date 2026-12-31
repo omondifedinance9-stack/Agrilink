@@ -1,0 +1,6 @@
+{
+  "name": "Agrilink",
+  "description": "Connect Kenyan farmers directly with buyers, source certified farm inputs in KSh, and market harvests internationally from Mombasa & JKIA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

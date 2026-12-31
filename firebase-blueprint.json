@@ -1,0 +1,647 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and role preference for Agrilink members.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User full name or farm name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Private user email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["FARMER", "BUYER", "EXPORTER"],
+          "description": "Selected workspace perspective (not an RBAC privilege)."
+        },
+        "farmOrCompany": {
+          "type": "string",
+          "description": "Optional farm, cooperative, or buyer company name."
+        },
+        "region": {
+          "type": "string",
+          "description": "Optional county, state, or trade region."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional private contact phone number."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "System-controlled verification flag; must be false on client create."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "ProduceListing": {
+      "title": "ProduceListing",
+      "description": "Direct farm-to-buyer produce listing published by a farmer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Seller Firebase Auth UID."
+        },
+        "farmerName": {
+          "type": "string",
+          "description": "Display name of farmer or cooperative."
+        },
+        "title": {
+          "type": "string",
+          "description": "Name of produce listing."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["VEGETABLES", "FRUITS", "GRAINS", "COFFEE_TEA", "LEGUMES", "OTHER"],
+          "description": "Produce category."
+        },
+        "description": {
+          "type": "string",
+          "description": "Crop details, handling notes, and harvest quality."
+        },
+        "region": {
+          "type": "string",
+          "description": "Growing region or county."
+        },
+        "pricePerUnit": {
+          "type": "number",
+          "description": "Unit price in USD."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Pricing unit such as kg, crate, bag, or ton."
+        },
+        "availableQuantity": {
+          "type": "number",
+          "description": "Available harvest quantity in the specified unit."
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["GRADE_A", "GRADE_B", "ORGANIC", "EXPORT_GRADE"],
+          "description": "Produce quality grade."
+        },
+        "exportReady": {
+          "type": "boolean",
+          "description": "Whether the lot meets international export handling standards."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "PAUSED", "SOLD_OUT"],
+          "description": "Marketplace listing status."
+        },
+        "harvestWindow": {
+          "type": "string",
+          "description": "Expected or completed harvest window."
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG cover photo encoded as Base64 (<= 200,000 chars)."
+        },
+        "photoBase64List": {
+          "type": "array",
+          "description": "Optional list (max 4) of compressed JPEG produce photos encoded as Base64."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "farmerName",
+        "title",
+        "category",
+        "region",
+        "pricePerUnit",
+        "unit",
+        "availableQuantity",
+        "grade",
+        "exportReady",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradeOrder": {
+      "title": "TradeOrder",
+      "description": "Direct local or export purchase order connecting a buyer and a farmer.",
+      "type": "object",
+      "properties": {
+        "buyerId": {
+          "type": "string",
+          "description": "Buyer Firebase Auth UID."
+        },
+        "sellerId": {
+          "type": "string",
+          "description": "Seller Firebase Auth UID."
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Exactly two UIDs [buyerId, sellerId] for denormalized access control."
+        },
+        "listingId": {
+          "type": "string",
+          "description": "Referenced produce listing or export campaign ID."
+        },
+        "listingTitle": {
+          "type": "string",
+          "description": "Title snapshot of the ordered produce or export campaign."
+        },
+        "orderType": {
+          "type": "string",
+          "enum": ["DIRECT_LOCAL", "EXPORT"],
+          "description": "Local direct order or international export inquiry/order."
+        },
+        "buyerName": {
+          "type": "string",
+          "description": "Buyer display name."
+        },
+        "sellerName": {
+          "type": "string",
+          "description": "Seller display name."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Ordered quantity."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit of measure."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Unit price in USD."
+        },
+        "totalPrice": {
+          "type": "number",
+          "description": "Calculated total order value in USD."
+        },
+        "destination": {
+          "type": "string",
+          "description": "Delivery city, county, or destination port."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Buyer or seller logistics notes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "CONFIRMED", "DISPATCHED", "DELIVERED", "CANCELLED"],
+          "description": "Order fulfillment lifecycle state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "buyerId",
+        "sellerId",
+        "participantUids",
+        "listingId",
+        "listingTitle",
+        "orderType",
+        "buyerName",
+        "sellerName",
+        "quantity",
+        "unit",
+        "unitPrice",
+        "totalPrice",
+        "destination",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InputOrder": {
+      "title": "InputOrder",
+      "description": "Farmer order or request for certified seeds, fertilizers, irrigation kits, and crop care supplies.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Farmer Firebase Auth UID."
+        },
+        "farmerName": {
+          "type": "string",
+          "description": "Farmer display name."
+        },
+        "inputSku": {
+          "type": "string",
+          "description": "Catalog SKU or CUSTOM_REQUEST."
+        },
+        "inputName": {
+          "type": "string",
+          "description": "Name of farm input item."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SEEDS", "FERTILIZER", "IRRIGATION", "CROP_CARE", "TOOLS", "CUSTOM"],
+          "description": "Input category."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Number of input packs or units ordered."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Pack unit such as bag, kit, bottle, or pouch."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Estimated unit cost in USD (0 for custom quote requests)."
+        },
+        "totalPrice": {
+          "type": "number",
+          "description": "Estimated total cost in USD."
+        },
+        "paymentPlan": {
+          "type": "string",
+          "enum": ["PAY_ON_DELIVERY", "HARVEST_CREDIT", "PREPAID"],
+          "description": "Selected payment or seasonal credit option."
+        },
+        "deliveryRegion": {
+          "type": "string",
+          "description": "Delivery hub, town, or farm county."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional agronomic or delivery instructions."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["REQUESTED", "APPROVED", "DISPATCHED", "DELIVERED", "CANCELLED"],
+          "description": "Input fulfillment lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "farmerName",
+        "inputSku",
+        "inputName",
+        "category",
+        "quantity",
+        "unit",
+        "unitPrice",
+        "totalPrice",
+        "paymentPlan",
+        "deliveryRegion",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExportCampaign": {
+      "title": "ExportCampaign",
+      "description": "International marketing campaign showcasing export-ready produce to global buyers.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Exporter or farmer Firebase Auth UID."
+        },
+        "exporterName": {
+          "type": "string",
+          "description": "Display name of exporter or farm cooperative."
+        },
+        "title": {
+          "type": "string",
+          "description": "Campaign headline for global buyers."
+        },
+        "cropName": {
+          "type": "string",
+          "description": "Primary export crop."
+        },
+        "originRegion": {
+          "type": "string",
+          "description": "Country or growing highland origin."
+        },
+        "targetMarket": {
+          "type": "string",
+          "enum": ["EUROPE", "MIDDLE_EAST", "UNITED_KINGDOM", "ASIA_PACIFIC", "NORTH_AMERICA"],
+          "description": "Target international trade corridor."
+        },
+        "volumeMt": {
+          "type": "number",
+          "description": "Export volume available in metric tons."
+        },
+        "fobPricePerMt": {
+          "type": "number",
+          "description": "Indicative export price per metric ton in USD."
+        },
+        "incoterm": {
+          "type": "string",
+          "enum": ["FOB", "CIF", "CFR", "EXW"],
+          "description": "International commercial shipping term."
+        },
+        "pitch": {
+          "type": "string",
+          "description": "Marketing story, quality highlights, and logistics readiness."
+        },
+        "certifications": {
+          "type": "array",
+          "description": "Bounded list (max 10) of active export certifications."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "LIVE", "MATCHED", "SHIPPED"],
+          "description": "Campaign publication and shipment lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "exporterName",
+        "title",
+        "cropName",
+        "originRegion",
+        "targetMarket",
+        "volumeMt",
+        "fobPricePerMt",
+        "incoterm",
+        "pitch",
+        "certifications",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnershipAgreement": {
+      "title": "PartnershipAgreement",
+      "description": "In-kind harvest marketing and profit-share partnership agreement between a farmer and Agrilink.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Farmer Firebase Auth UID."
+        },
+        "farmerName": {
+          "type": "string",
+          "description": "Farmer display name."
+        },
+        "county": {
+          "type": "string",
+          "description": "Kenyan county where the shamba is located."
+        },
+        "targetCrop": {
+          "type": "string",
+          "description": "Primary crop committed for harvest marketing."
+        },
+        "acreage": {
+          "type": "number",
+          "description": "Cultivated acreage covered by the partnership."
+        },
+        "inputSummary": {
+          "type": "string",
+          "description": "Summary of certified inputs provided under the partnership."
+        },
+        "inputValueKes": {
+          "type": "number",
+          "description": "Total value in KSh of inputs to be recovered from gross harvest sales."
+        },
+        "expectedHarvestQty": {
+          "type": "number",
+          "description": "Estimated harvest volume committed for marketing."
+        },
+        "harvestUnit": {
+          "type": "string",
+          "description": "Harvest unit (e.g., kg, 90 kg bag, crate)."
+        },
+        "expectedHarvestWindow": {
+          "type": "string",
+          "description": "Expected harvest delivery window."
+        },
+        "farmerProfitSharePct": {
+          "type": "integer",
+          "description": "Farmer share of net profit after input cost recovery (50-90)."
+        },
+        "partnerProfitSharePct": {
+          "type": "integer",
+          "description": "Agrilink share of net profit after input cost recovery (10-50)."
+        },
+        "signedByName": {
+          "type": "string",
+          "description": "Typed full name confirming the agreement record."
+        },
+        "signatureStrokes": {
+          "type": "string",
+          "description": "Optional compact normalized touch-signature strokes (<= 40,000 chars)."
+        },
+        "termsAccepted": {
+          "type": "boolean",
+          "description": "Confirmation that farmer read and accepted partnership terms."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SIGNED", "HARVEST_DELIVERED", "SETTLED", "CANCELLED"],
+          "description": "Partnership lifecycle status."
+        },
+        "deliveredHarvestQty": {
+          "type": "number",
+          "description": "Actual harvest quantity delivered for marketing."
+        },
+        "grossSaleKes": {
+          "type": "number",
+          "description": "Actual gross harvest sale proceeds in KSh."
+        },
+        "farmerNetShareKes": {
+          "type": "number",
+          "description": "Calculated farmer net profit share in KSh."
+        },
+        "partnerNetShareKes": {
+          "type": "number",
+          "description": "Calculated Agrilink net profit share in KSh."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "farmerName",
+        "county",
+        "targetCrop",
+        "acreage",
+        "inputSummary",
+        "inputValueKes",
+        "expectedHarvestQty",
+        "harvestUnit",
+        "expectedHarvestWindow",
+        "farmerProfitSharePct",
+        "partnerProfitSharePct",
+        "signedByName",
+        "termsAccepted",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BulkDemand": {
+      "title": "BulkDemand",
+      "description": "Bulk produce demand posted by investors, off-takers, or institutional buyers for farmers to browse and supply.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Investor/buyer Firebase Auth UID." },
+        "investorName": { "type": "string", "description": "Company or investor display name." },
+        "title": { "type": "string", "description": "Headline of bulk demand post." },
+        "cropName": { "type": "string", "description": "Requested crop." },
+        "category": { "type": "string", "enum": ["VEGETABLES", "FRUITS", "GRAINS", "COFFEE_TEA", "LEGUMES", "OTHER"] },
+        "targetCounty": { "type": "string", "description": "Delivery county, town, or port." },
+        "requiredQuantity": { "type": "number", "description": "Total target volume needed." },
+        "unit": { "type": "string", "description": "Unit of measure (ton, 90 kg bag, kg, crate)." },
+        "offeredPricePerUnitKes": { "type": "number", "description": "Target purchase price per unit in KSh." },
+        "minLotSize": { "type": "number", "description": "Optional minimum farmer delivery lot." },
+        "deliveryDeadline": { "type": "string", "description": "Target delivery timeframe." },
+        "qualityNotes": { "type": "string", "description": "Grading, moisture, or packaging specs." },
+        "status": { "type": "string", "enum": ["OPEN", "FULFILLED", "CLOSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "investorName",
+        "title",
+        "cropName",
+        "category",
+        "targetCounty",
+        "requiredQuantity",
+        "unit",
+        "offeredPricePerUnitKes",
+        "deliveryDeadline",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupplyOffer": {
+      "title": "SupplyOffer",
+      "description": "Farmer supply offer responding to an investor bulk demand post.",
+      "type": "object",
+      "properties": {
+        "farmerId": { "type": "string" },
+        "investorId": { "type": "string" },
+        "participantUids": { "type": "array", "description": "Exactly [farmerId, investorId]." },
+        "demandId": { "type": "string" },
+        "demandTitle": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "investorName": { "type": "string" },
+        "offeredQuantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "offeredPricePerUnitKes": { "type": "number" },
+        "totalValueKes": { "type": "number" },
+        "county": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED", "WITHDRAWN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "farmerId",
+        "investorId",
+        "participantUids",
+        "demandId",
+        "demandTitle",
+        "farmerName",
+        "investorName",
+        "offeredQuantity",
+        "unit",
+        "offeredPricePerUnitKes",
+        "totalValueKes",
+        "county",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and role selection scoped strictly to owner."
+    },
+    "/produceListings/{listingId}": {
+      "schema": { "$ref": "#/entities/ProduceListing" },
+      "description": "Direct farmer-to-buyer marketplace listings."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/TradeOrder" },
+      "description": "Direct local and international export orders shared between buyer and seller."
+    },
+    "/inputOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/InputOrder" },
+      "description": "Farmer-scoped orders and requests for agricultural inputs."
+    },
+    "/exportCampaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/ExportCampaign" },
+      "description": "International export marketing campaigns for global trade."
+    },
+    "/partnershipAgreements/{agreementId}": {
+      "schema": { "$ref": "#/entities/PartnershipAgreement" },
+      "description": "Owner-scoped harvest marketing and profit-share partnership agreements."
+    },
+    "/bulkDemands/{demandId}": {
+      "schema": { "$ref": "#/entities/BulkDemand" },
+      "description": "Bulk produce demand posts published by investors and institutional buyers."
+    },
+    "/supplyOffers/{offerId}": {
+      "schema": { "$ref": "#/entities/SupplyOffer" },
+      "description": "Farmer supply offers linked to investor bulk demand posts."
+    }
+  }
+}
